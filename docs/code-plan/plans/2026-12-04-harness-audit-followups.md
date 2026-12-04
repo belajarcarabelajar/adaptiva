@@ -122,8 +122,13 @@ Approved through the `Follow-ups` sweep question on 2026-12-04 (three items sele
 
 ## 8. Session-Close Debt Sweep & Follow-Up Backlog
 
-- `~/.local/share/ma-run/driver.py`: the 75-minute job limit is not enforced. `defer: one job over 75 minutes, when a job overruns`
-- A live check that Haiku 5.5 accepts `output_config.format` with `thinking: disabled` (T2, T3).
+Done on 2026-12-04 at the owner's request ("backlognya sih kerjakan sekarang aja"):
+
+- [x] `~/.local/share/ma-run/driver.py`: `wait_session` sends one `user.interrupt` past `MA_MAX_MINUTES` (default 80) and `ma-run` exits 70. `--self-test` exit 0 (7/7); a real `ma-run` on Snipset `83937dc3` exit 0. Backup tag `driver.py.bak-20261204-deadline`, change in home-bak `03a011b`.
+- [x] Live check: `claude-haiku-5-5` with `thinking: disabled` and `output_config.format` `json_schema` answered `end_turn` with schema-valid JSON for all three request bodies captured from the T2 and T3 code (yt extract, yt verify, tli brief), `thinking_tokens: 0`.
+- [x] Snipset (PR #1015): non-Haiku models get 4096 tokens of thinking headroom above the visible-text cap, in the request and in the reserve. RED exit 1 (3 failed), GREEN exit 0 (63 passed), ma-run typecheck plus three test files exit 0 (213 passed).
+
+Open: Snipset `CLAUDE_PRICES` has only a Haiku row, so Opus and Sonnet are charged at Haiku rates. `defer: before CLAUDE_MODEL is set to a non-Haiku model, add their price rows`
 
 ## Closeout status
 
