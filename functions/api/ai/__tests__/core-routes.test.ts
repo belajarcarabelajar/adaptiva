@@ -244,3 +244,42 @@ describe("resources.search route", () => {
     expect(h.searchCalls).toEqual([]);
   });
 });
+
+describe("resources.search cap logging", () => {
+  function captureWarn() {
+    const calls: unknown[][] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => {
+      calls.push(args);
+    };
+    return { calls, restore: () => (console.warn = original) };
+  }
+
+  for (const stopReason of ["pause_turn", "max_tokens"]) {
+    it(`warns that the search run was capped when it stops at ${stopReason}`, async () => {
+      const warn = captureWarn();
+      try {
+        const h = harness({
+          search: async () => ({ text: "Sumber sebagian", sources: [], stopReason, refusalCategory: null }),
+        });
+        const res = await handleAiRequest(post(SEARCH), ENV, h.deps);
+        expect(res.status).toBe(200);
+      } finally {
+        warn.restore();
+      }
+      expect(warn.calls).toContainEqual(["Claude search capped", { task: "resources.search", stopReason }]);
+    });
+  }
+
+  it("does not warn about a cap when the search run ends normally", async () => {
+    const warn = captureWarn();
+    try {
+      const h = harness();
+      const res = await handleAiRequest(post(SEARCH), ENV, h.deps);
+      expect(res.status).toBe(200);
+    } finally {
+      warn.restore();
+    }
+    expect(warn.calls.filter(([label]) => label === "Claude search capped")).toEqual([]);
+  });
+});

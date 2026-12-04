@@ -48,6 +48,15 @@ export async function streamTutorText(opts: {
   });
   stream.on("text", (text) => opts.onDelta(text));
   const message = await stream.finalMessage();
+  // Same log line as the other tasks in _core.ts, so tutor spend is visible by billing class too.
+  console.log("Claude usage", {
+    task: "tutor.chat",
+    model: opts.model,
+    input_tokens: message.usage?.input_tokens,
+    output_tokens: message.usage?.output_tokens,
+    cache_creation_input_tokens: message.usage?.cache_creation_input_tokens,
+    cache_read_input_tokens: message.usage?.cache_read_input_tokens,
+  });
   const details = (message as { stop_details?: { category?: string | null } | null }).stop_details;
   return { stopReason: message.stop_reason ?? null, refusalCategory: details?.category ?? null };
 }

@@ -320,6 +320,12 @@ export async function handleAiRequest<E extends AiEnv>(
       );
     }
 
+    // The search loop stops at MAX_CONTINUATIONS pause_turn resumes or at max_tokens and returns what it has;
+    // record those runs as capped so their share can be measured.
+    if (spec.kind === "search" && (result.stopReason === "pause_turn" || result.stopReason === "max_tokens")) {
+      console.warn("Claude search capped", { task: spec.id, stopReason: result.stopReason });
+    }
+
     const empty = result.text.trim() === "";
 
     if (result.stopReason === "refusal") {
@@ -391,6 +397,8 @@ export async function handleAiRequest<E extends AiEnv>(
         model: spec.model,
         input_tokens: result.usage.input_tokens,
         output_tokens: result.usage.output_tokens,
+        cache_creation_input_tokens: result.usage.cache_creation_input_tokens,
+        cache_read_input_tokens: result.usage.cache_read_input_tokens,
         web_search_requests: result.usage.server_tool_use?.web_search_requests,
       });
     }
