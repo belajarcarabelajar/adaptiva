@@ -1,7 +1,7 @@
 ---
 schema: ultra-plan/v1
 plan_id: 2026-12-04-harness-audit-followups
-status: Approved
+status: Complete
 version: 1
 runner_contract: true
 defaults:
@@ -124,3 +124,23 @@ Approved through the `Follow-ups` sweep question on 2026-12-04 (three items sele
 
 - `~/.local/share/ma-run/driver.py`: the 75-minute job limit is not enforced. `defer: one job over 75 minutes, when a job overruns`
 - A live check that Haiku 5.5 accepts `output_config.format` with `thinking: disabled` (T2, T3).
+
+## Closeout status
+
+Complete by owner decision on 2026-12-04, taken with the readiness verdict below in view.
+
+- Command: `bun scripts/plan-closeout.mjs --readiness docs/code-plan/plans/2026-12-04-harness-audit-followups.md`
+- Verdict: NOT-READY, exit 1 (T1 to T4 DONE-ASSERTED from PR evidence, skip_if `false`; issue sync MISSING). Evidence per task: Snipset #1015, yt-factcheck local branch `fix/structured-outputs` (`4686289`), terminal-log-intelligence #14, adaptiva #78.
+- Cost estimate (`bun scripts/plan-cost.mjs --plan 2026-12-04-harness-audit-followups`):
+
+```
+plan: 2026-12-04-harness-audit-followups
+main transcripts: 1
+subagent runs: 4
+usd: 19.6285 (estimate)
+caveat: a session that continued the plan without running the registry claim is not counted
+caveat: other work done in a claiming session, before or after the claim, is also counted
+caveat: a claim behind an env prefix (VAR=x bun ...), inside bash -c or a subshell, or split by a backslash line continuation is not counted
+shared: 1 (matched transcripts that also claimed another plan)
+transcripts: f360e51f-27a4-4618-8f86-38317bf18220.jsonl
+```
