@@ -35,32 +35,25 @@ afterEach(() => {
 const sentBody = () => JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
 
 describe("startChatSession", () => {
-  it("returns an English tutor system prompt and empty history by default", () => {
+  it("returns the topic and an empty history with no prompt text", () => {
     const chat = startChatSession("TypeScript");
-    expect(chat.history).toEqual([]);
-    expect(chat.system).toContain('You are a helpful and patient personal tutor, an expert professor in the topic of "TypeScript".');
-    expect(chat.system).not.toContain("Please conduct the tutoring session primarily in");
+    expect(chat).toEqual({ topic: "TypeScript", history: [] });
+    expect("system" in chat).toBe(false);
   });
 
-  it("returns the Bahasa Indonesia system prompt for Bahasa Indonesia", () => {
+  it("keeps the target language for the server to build the prompt", () => {
     const chat = startChatSession("Fisika Kuantum", "Bahasa Indonesia");
-    expect(chat.system).toContain('Kamu adalah tutor pribadi yang sabar dan membantu, seorang profesor ahli dalam topik "Fisika Kuantum".');
-    expect(chat.system).toContain("Sesi ini akan berlangsung dalam Bahasa Indonesia.");
-    expect(chat.history).toEqual([]);
-  });
-
-  it("returns the other-language system prompt naming the language", () => {
-    const chat = startChatSession("Physics", "Spanish");
-    expect(chat.system).toContain("Please conduct the tutoring session primarily in Spanish.");
-    expect(chat.system).toContain("If the main topic is learning Spanish itself, then act as a language tutor for Spanish.");
+    expect(chat).toEqual({ topic: "Fisika Kuantum", language: "Bahasa Indonesia", history: [] });
+    expect("system" in chat).toBe(false);
   });
 });
 
 describe("sendMessageToTutorStream request", () => {
-  it("POSTs task, system and history plus the new user turn to /api/ai with credentials", async () => {
+  it("POSTs task, topic, language and history plus the new user turn to /api/ai with credentials", async () => {
     fetchMock.mockImplementation(async () => sseResponse([frame({ type: "done" })]));
     const chat: TutorChat = {
-      system: "sys",
+      topic: "Fisika",
+      language: "Bahasa Indonesia",
       history: [
         { role: "user", content: "halo" },
         { role: "assistant", content: "hai" },
@@ -78,12 +71,26 @@ describe("sendMessageToTutorStream request", () => {
     expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
     expect(sentBody()).toEqual({
       task: "tutor.chat",
-      system: "sys",
+      topic: "Fisika",
+      language: "Bahasa Indonesia",
       messages: [
         { role: "user", content: "halo" },
         { role: "assistant", content: "hai" },
         { role: "user", content: "apa itu atom?" },
       ],
+    });
+    expect("system" in sentBody()).toBe(false);
+  });
+
+  it("omits the language when the session has none and never sends a system prompt", async () => {
+    fetchMock.mockImplementation(async () => sseResponse([frame({ type: "done" })]));
+
+    await sendMessageToTutorStream(startChatSession("TypeScript"), "halo", () => {});
+
+    expect(sentBody()).toEqual({
+      task: "tutor.chat",
+      topic: "TypeScript",
+      messages: [{ role: "user", content: "halo" }],
     });
   });
 
@@ -94,7 +101,7 @@ describe("sendMessageToTutorStream request", () => {
       history.push({ role: "user", content: `u${i}` }, { role: "assistant", content: `a${i}` });
     }
 
-    await sendMessageToTutorStream({ system: "s", history }, "baru", () => {});
+    await sendMessageToTutorStream({ topic: "t", history }, "baru", () => {});
 
     const messages = sentBody().messages as { role: string; content: string }[];
     expect(messages.length).toBe(39);
@@ -110,7 +117,7 @@ describe("sendMessageToTutorStream response", () => {
     fetchMock.mockImplementation(async () => sseResponse(pieces));
 
     const texts: string[] = [];
-    await sendMessageToTutorStream({ system: "s", history: [] }, "hi", (t) => texts.push(t));
+    await sendMessageToTutorStream({ topic: "t", history: [] }, "hi", (t) => texts.push(t));
 
     expect(texts).toEqual(["Halo", "Halo dunia"]);
   });
@@ -120,7 +127,7 @@ describe("sendMessageToTutorStream response", () => {
       sseResponse([...deltas.map((text) => frame({ type: "delta", text })), frame({ type: "done" })]),
     );
     const texts: string[] = [];
-    const chat: TutorChat = { system: "s", history: [] };
+    const chat: TutorChat = { topic: "t", history: [] };
     await sendMessageToTutorStream(chat, "hi", (t) => texts.push(t));
     return { shown: texts[texts.length - 1], chat };
   };
@@ -150,7 +157,7 @@ describe("sendMessageToTutorStream response", () => {
     fetchMock.mockImplementation(async () =>
       sseResponse([frame({ type: "delta", text: "Atom adalah " }), frame({ type: "delta", text: "partikel." }), frame({ type: "done" })]),
     );
-    const chat: TutorChat = { system: "s", history: [] };
+    const chat: TutorChat = { topic: "t", history: [] };
 
     await sendMessageToTutorStream(chat, "apa itu atom?", () => {});
 
@@ -168,7 +175,7 @@ describe("sendMessageToTutorStream response", () => {
     for (let i = 0; i < 20; i++) {
       history.push({ role: "user", content: `u${i}` }, { role: "assistant", content: `a${i}` });
     }
-    const chat: TutorChat = { system: "s", history };
+    const chat: TutorChat = { topic: "t", history };
 
     await sendMessageToTutorStream(chat, "baru", () => {});
 
@@ -184,7 +191,7 @@ describe("sendMessageToTutorStream response", () => {
     fetchMock.mockImplementation(async () =>
       sseResponse([frame({ type: "delta", text: "Sebagian" }), frame({ type: "error", error: "ai_generation_failed", message: "x" })]),
     );
-    const chat: TutorChat = { system: "s", history: [] };
+    const chat: TutorChat = { topic: "t", history: [] };
 
     const chunks: string[] = [];
     await sendMessageToTutorStream(chat, "hi", (t) => chunks.push(t));
@@ -197,7 +204,7 @@ describe("sendMessageToTutorStream response", () => {
     fetchMock.mockImplementation(
       async () => new Response(JSON.stringify({ error: "insufficient_points", message: "x" }), { status: 429 }),
     );
-    const chat: TutorChat = { system: "s", history: [] };
+    const chat: TutorChat = { topic: "t", history: [] };
 
     const chunks: string[] = [];
     await sendMessageToTutorStream(chat, "hi", (t) => chunks.push(t));
@@ -210,7 +217,7 @@ describe("sendMessageToTutorStream response", () => {
     fetchMock.mockImplementation(async () => {
       throw new TypeError("network down");
     });
-    const chat: TutorChat = { system: "s", history: [] };
+    const chat: TutorChat = { topic: "t", history: [] };
 
     const chunks: string[] = [];
     await expect(sendMessageToTutorStream(chat, "hi", (t) => chunks.push(t))).resolves.toBeUndefined();

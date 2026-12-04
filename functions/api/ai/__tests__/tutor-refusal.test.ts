@@ -6,7 +6,7 @@ const ENV = { ANTHROPIC_API_KEY: "sk-test" };
 const REFUNDED = "Poin Anda telah dikembalikan.";
 const TUTOR = {
   task: "tutor.chat",
-  system: "Kamu tutor.",
+  topic: "Fotosintesis",
   messages: [{ role: "user", content: "Halo" }],
 };
 
