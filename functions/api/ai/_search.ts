@@ -19,6 +19,8 @@ type SearchMessage = {
 type SearchUsage = {
   input_tokens?: number | null;
   output_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
   server_tool_use?: { web_search_requests?: number | null } | null;
 };
 
@@ -55,7 +57,7 @@ export async function runResourceSearch(opts: {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: opts.effort },
-        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
+        tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 3 }],
         messages,
       } as any)
       .finalMessage()) as unknown as SearchMessage;
