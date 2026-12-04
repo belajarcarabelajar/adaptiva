@@ -97,16 +97,16 @@ flowchart LR
 ## 4. Work Breakdown & Task Checklist
 
 ### Task T1: Snipset thinking guard
-- [ ] RED test, guard, GREEN on ma-run
+- [x] RED test, guard, GREEN on ma-run
 
 ### Task T2: yt-factcheck structured outputs
-- [ ] RED test, request change, GREEN locally, typecheck
+- [x] RED test, request change, GREEN locally, typecheck
 
 ### Task T3: tli brief structured output
-- [ ] RED test, request change, GREEN locally
+- [x] RED test, request change, GREEN locally
 
 ### Task T4: adaptiva tutor server prompt
-- [ ] RED tests (functions and web), contract change, GREEN on ma-run, typecheck
+- [x] RED tests (functions and web), contract change, GREEN on ma-run, typecheck
 
 ## 5. Verification Matrix Before Completion
 
