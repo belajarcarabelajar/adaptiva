@@ -7,10 +7,38 @@ export type TutorRunResult = { stopReason: string | null; refusalCategory: strin
 const MAX_TURNS = 40;
 const MAX_CONTENT_CHARS = 8000;
 
+const MAX_TOPIC_CHARS = 200;
+const MAX_LANGUAGE_CHARS = 40;
+// Letters in any script (with combining marks, as in "हिन्दी"), spaces, hyphens and parentheses.
+const LANGUAGE_PATTERN = /^[\p{L}\p{M} ()-]*$/u;
+
+export function buildTutorSystem(topic: string, language?: string): string {
+  const langName = language || "English";
+  if (langName.toLowerCase().includes("bahasa indonesia")) {
+    return `Kamu adalah tutor pribadi yang sabar dan membantu, seorang profesor ahli dalam topik "${topic}". Jelaskan konsep dengan jelas, berikan contoh, dan dorong pembelajaran. Bersikaplah ringkas dan ramah. Sesi ini akan berlangsung dalam Bahasa Indonesia. Gunakan daftar Markdown atau teks biasa. Pastikan tidak ada baris kosong yang tidak perlu dalam output kamu. Konten harus ringkas dan mengalir secara alami. PENTING: Pastikan respons kamu TIDAK mengandung karakter '*' atau '#' mentah yang digunakan untuk penebalan, miring, atau tujuan dekoratif. Gunakan karakter ini hanya untuk penggunaan struktural Markdown standar mereka (seperti item daftar atau judul). Semua teks lain harus polos. Utamakan teks biasa untuk penekanan jika tidak menggunakan elemen Markdown struktural.`;
+  }
+  if (langName.toLowerCase() !== "english") {
+    return `You are a helpful and patient personal tutor, an expert professor in the topic of "${topic}".
+    Please conduct the tutoring session primarily in ${langName}.
+    If the main topic is learning ${langName} itself, then act as a language tutor for ${langName}.
+    If the topic is something else (e.g. "Quantum Physics") and the target language is ${langName}, then explain "Quantum Physics" in ${langName}.
+    Explain concepts clearly, provide examples, and encourage learning. Be concise and friendly. Use Markdown lists or plain text. Ensure there are no unnecessary blank lines in your output. Content should be compact and flow naturally. IMPORTANT: Ensure that your responses do NOT contain raw '*' or '#' characters used for bolding, italics, or decorative purposes. Use these characters only for their standard Markdown structural use (like actual list items or headings). All other text should be plain. Prefer plain text for emphasis if not using a structural Markdown element.`;
+  }
+  return `You are a helpful and patient personal tutor, an expert professor in the topic of "${topic}". Explain concepts clearly, provide examples, and encourage learning. Be concise and friendly. Use Markdown lists or plain text. Ensure there are no unnecessary blank lines in your output. Content should be compact and flow naturally without extra empty lines between paragraphs or list items unless specifically required for distinct separation by Markdown structure. IMPORTANT: Ensure that your responses do NOT contain raw '*' or '#' characters used for bolding, italics, or decorative purposes. Use these characters only for their standard Markdown structural use (like actual list items or headings). All other text should be plain. Prefer plain text for emphasis if not using a structural Markdown element.`;
+}
+
 export function validateTutorBody(body: unknown): TutorBody | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const { system, messages } = body as { system?: unknown; messages?: unknown };
-  if (typeof system !== "string" || system.length === 0) return null;
+  const { topic, language, messages } = body as { topic?: unknown; language?: unknown; messages?: unknown };
+  if (typeof topic !== "string") return null;
+  const trimmedTopic = topic.trim();
+  if (trimmedTopic.length === 0 || trimmedTopic.length > MAX_TOPIC_CHARS) return null;
+  let trimmedLanguage: string | undefined;
+  if (language !== undefined) {
+    if (typeof language !== "string") return null;
+    trimmedLanguage = language.trim();
+    if (trimmedLanguage.length > MAX_LANGUAGE_CHARS || !LANGUAGE_PATTERN.test(trimmedLanguage)) return null;
+  }
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_TURNS) return null;
 
   const turns: TutorMessage[] = [];
@@ -24,7 +52,7 @@ export function validateTutorBody(body: unknown): TutorBody | null {
     turns.push({ role, content });
   }
   if (turns[turns.length - 1].role !== "user") return null;
-  return { system, messages: turns };
+  return { system: buildTutorSystem(trimmedTopic, trimmedLanguage), messages: turns };
 }
 
 export async function streamTutorText(opts: {
