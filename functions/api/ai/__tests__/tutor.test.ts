@@ -2,7 +2,11 @@ import { describe, it, expect } from "bun:test";
 import { validateTutorBody, streamTutorText, createTutorSseResponse } from "../_tutor";
 
 // A Messages API SSE stream in the documented event order.
-function sseResponse(chunks: string[], stopReason: string): Response {
+function sseResponse(
+  chunks: string[],
+  stopReason: string,
+  startUsage: Record<string, number> = { input_tokens: 10, output_tokens: 1 },
+): Response {
   const events: any[] = [
     {
       type: "message_start",
@@ -15,7 +19,7 @@ function sseResponse(chunks: string[], stopReason: string): Response {
         stop_reason: null,
         stop_sequence: null,
         stop_details: null,
-        usage: { input_tokens: 10, output_tokens: 1 },
+        usage: startUsage,
       },
     },
     { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
@@ -245,5 +249,46 @@ describe("createTutorSseResponse", () => {
     expect(frames[0].type).toBe("error");
     expect(frames[0].error).toBe("ai_generation_blocked");
     expect(frames[0].message).toContain("cyber");
+  });
+});
+
+describe("streamTutorText usage logging", () => {
+  it("logs token usage with prompt-cache counts under task tutor.chat", async () => {
+    const { fetchImpl } = recordingFetch(() =>
+      sseResponse(["Hai"], "end_turn", {
+        input_tokens: 10,
+        output_tokens: 1,
+        cache_creation_input_tokens: 1200,
+        cache_read_input_tokens: 3400,
+      }),
+    );
+    const logged: unknown[][] = [];
+    const original = console.log;
+    console.log = (...args: unknown[]) => {
+      logged.push(args);
+    };
+    try {
+      await streamTutorText({
+        apiKey: "sk-test",
+        fetchImpl,
+        model: "claude-haiku-5-5",
+        effort: "low",
+        maxTokens: 2048,
+        system: "Kamu tutor.",
+        messages: [{ role: "user", content: "Sapa aku" }],
+        onDelta: () => {},
+      });
+    } finally {
+      console.log = original;
+    }
+    const usage = logged.find(([label]) => label === "Claude usage");
+    expect(usage?.[1]).toEqual({
+      task: "tutor.chat",
+      model: "claude-haiku-5-5",
+      input_tokens: 10,
+      output_tokens: 20,
+      cache_creation_input_tokens: 1200,
+      cache_read_input_tokens: 3400,
+    });
   });
 });

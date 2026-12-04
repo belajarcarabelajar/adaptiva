@@ -117,7 +117,7 @@ describe("runResourceSearch request", () => {
     expect(body.model).toBe("claude-sonnet-5-5");
     expect(body.max_tokens).toBe(4096);
     expect(body.stream).toBe(true);
-    expect(body.tools).toEqual([{ type: "web_search_20250305", name: "web_search", max_uses: 3 }]);
+    expect(body.tools).toEqual([{ type: "web_search_20260209", name: "web_search", max_uses: 3 }]);
     expect(body.fallbacks).toBe("default");
     expect(headers.get("anthropic-beta") ?? "").toContain("server-side-fallback-2026-07-01");
     expect(body.output_config).toEqual({ effort: "medium" });

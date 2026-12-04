@@ -407,3 +407,72 @@ describe("handleAiRequest Claude failures", () => {
     expect(h.gatewayCalls).toEqual([]);
   });
 });
+
+describe("handleAiRequest usage and cap logging", () => {
+  function capture(method: "log" | "warn") {
+    const calls: unknown[][] = [];
+    const original = console[method];
+    console[method] = (...args: unknown[]) => {
+      calls.push(args);
+    };
+    return { calls, restore: () => (console[method] = original) };
+  }
+
+  it("logs prompt-cache token counts on the Claude usage line", async () => {
+    const log = capture("log");
+    try {
+      const h = harness({
+        complete: async () => ({
+          text: '{"ok":true}',
+          stopReason: "end_turn",
+          refusalCategory: null,
+          usage: {
+            input_tokens: 10,
+            output_tokens: 20,
+            cache_creation_input_tokens: 1200,
+            cache_read_input_tokens: 3400,
+          },
+        }),
+      });
+      const res = await handleAiRequest(post(VALID), ENV, h.deps);
+      expect(res.status).toBe(200);
+    } finally {
+      log.restore();
+    }
+    const usage = log.calls.find(([label]) => label === "Claude usage");
+    expect(usage?.[1]).toMatchObject({
+      task: "curriculum.sevenDayPlan",
+      cache_creation_input_tokens: 1200,
+      cache_read_input_tokens: 3400,
+    });
+  });
+
+  for (const stopReason of ["pause_turn", "max_tokens"]) {
+    it(`warns that a search run was capped when it stops at ${stopReason}`, async () => {
+      const warn = capture("warn");
+      try {
+        const h = harness({
+          complete: async () => ({ text: "Sumber sebagian", stopReason, refusalCategory: null, sources: [] }),
+        });
+        await handleAiRequest(post({ task: "resources.search", prompt: "x" }), ENV, h.deps);
+      } finally {
+        warn.restore();
+      }
+      expect(warn.calls).toContainEqual(["Claude search capped", { task: "resources.search", stopReason }]);
+    });
+  }
+
+  it("does not warn about a cap when a search run ends normally", async () => {
+    const warn = capture("warn");
+    try {
+      const h = harness({
+        complete: async () => ({ text: "Sumber lengkap", stopReason: "end_turn", refusalCategory: null, sources: [] }),
+      });
+      const res = await handleAiRequest(post({ task: "resources.search", prompt: "x" }), ENV, h.deps);
+      expect(res.status).toBe(200);
+    } finally {
+      warn.restore();
+    }
+    expect(warn.calls.filter(([label]) => label === "Claude search capped")).toEqual([]);
+  });
+});
