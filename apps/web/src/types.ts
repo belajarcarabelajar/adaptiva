@@ -60,7 +60,8 @@ export interface GeminiQuizQuestion {
 }
 
 export interface TutorChat {
-  system: string;
+  topic: string;
+  language?: string;
   history: { role: "user" | "assistant"; content: string }[];
 }
 
