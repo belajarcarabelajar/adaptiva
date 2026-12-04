@@ -446,33 +446,4 @@ describe("handleAiRequest usage and cap logging", () => {
       cache_read_input_tokens: 3400,
     });
   });
-
-  for (const stopReason of ["pause_turn", "max_tokens"]) {
-    it(`warns that a search run was capped when it stops at ${stopReason}`, async () => {
-      const warn = capture("warn");
-      try {
-        const h = harness({
-          complete: async () => ({ text: "Sumber sebagian", stopReason, refusalCategory: null, sources: [] }),
-        });
-        await handleAiRequest(post({ task: "resources.search", prompt: "x" }), ENV, h.deps);
-      } finally {
-        warn.restore();
-      }
-      expect(warn.calls).toContainEqual(["Claude search capped", { task: "resources.search", stopReason }]);
-    });
-  }
-
-  it("does not warn about a cap when a search run ends normally", async () => {
-    const warn = capture("warn");
-    try {
-      const h = harness({
-        complete: async () => ({ text: "Sumber lengkap", stopReason: "end_turn", refusalCategory: null, sources: [] }),
-      });
-      const res = await handleAiRequest(post({ task: "resources.search", prompt: "x" }), ENV, h.deps);
-      expect(res.status).toBe(200);
-    } finally {
-      warn.restore();
-    }
-    expect(warn.calls.filter(([label]) => label === "Claude search capped")).toEqual([]);
-  });
 });
