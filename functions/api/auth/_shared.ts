@@ -429,28 +429,6 @@ export async function exchangeCode(
   return (await res.json()) as GoogleTokenResponse;
 }
 
-/**
- * Decode a Google ID token's payload WITHOUT verifying the signature.
- * The signature is implicitly verified by the token exchange endpoint
- * (oauth2.googleapis.com/token), which only returns id_token when the
- * authorization code is valid. Do not use this for ID tokens received
- * directly from the client.
- */
-export function decodeIdTokenUnsafe(idToken: string): GoogleUserInfo {
-  if (!idToken) throw new Error("Missing id_token");
-  const parts = idToken.split(".");
-  if (parts.length !== 3) throw new Error("Malformed id_token");
-  const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-  const padded = payload + "=".repeat((4 - (payload.length % 4)) % 4);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const json = new TextDecoder().decode(bytes);
-  return JSON.parse(json) as GoogleUserInfo;
-}
-
 export async function fetchUserInfo(
   accessToken: string,
 ): Promise<GoogleUserInfo> {
