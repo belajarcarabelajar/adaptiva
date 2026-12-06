@@ -3,7 +3,6 @@ import type { Env } from "./_shared";
 import {
   buildClearCookie,
   buildSessionCookie,
-  decodeIdTokenUnsafe,
   getOrigin,
   getSession,
   isHttps,
@@ -117,36 +116,6 @@ describe("getSession", () => {
     // A session without refreshedAt gets one stamped on its first read.
     expect(session).toEqual({ ...validSession, refreshedAt: expect.any(Number) });
     expect(mockEnv.SESSIONS.get).toHaveBeenCalledWith("sess:valid_sid");
-  });
-});
-
-describe("decodeIdTokenUnsafe", () => {
-  it("successfully decodes a valid JWT payload", () => {
-    const payload = {
-      sub: "1234567890",
-      email: "test@example.com",
-      email_verified: true,
-      name: "Test User",
-    };
-
-    const header = btoa(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-    const payloadB64 = btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    const signature = "mock-signature";
-
-    const token = `${header}.${payloadB64}.${signature}`;
-
-    const result = decodeIdTokenUnsafe(token);
-    expect(result).toEqual(payload as any);
-  });
-
-  it("throws error when id_token is missing", () => {
-    expect(() => decodeIdTokenUnsafe("")).toThrow("Missing id_token");
-  });
-
-  it("throws error when id_token is malformed", () => {
-    expect(() => decodeIdTokenUnsafe("part1.part2")).toThrow("Malformed id_token");
-    expect(() => decodeIdTokenUnsafe("part1")).toThrow("Malformed id_token");
-    expect(() => decodeIdTokenUnsafe("part1.part2.part3.part4")).toThrow("Malformed id_token");
   });
 });
 

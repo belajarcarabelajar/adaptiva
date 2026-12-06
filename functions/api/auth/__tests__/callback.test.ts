@@ -118,7 +118,7 @@ describe("callback handler", () => {
     expect(res.headers.get("Location")).toBe("/?auth_error=token_exchange_failed");
   });
 
-  it("should redirect if fetchUserInfo fails and fallback decode fails", async () => {
+  it("should redirect with user_info_failed if fetchUserInfo fails", async () => {
     const ctx = createMockContext("https://example.com/api/auth/callback?code=foo&state=valid");
 
     mockEnv.SESSIONS.get = vi.fn().mockResolvedValue(JSON.stringify({ createdAt: Date.now() }));
@@ -319,12 +319,11 @@ describe("callback handler", () => {
     expect(html).toContain("window.location.replace(\"/evil.com\")"); // Normalized safely to a single slash /evil.com
   });
 
-  it("should fallback to decoding id_token if fetchUserInfo fails but id_token is valid", async () => {
+  it("fails the login when userinfo fails, without trusting the unverified id_token claims", async () => {
     const ctx = createMockContext("https://example.com/api/auth/callback?code=foo&state=valid");
 
-    mockEnv.SESSIONS.get = vi.fn().mockResolvedValue(JSON.stringify({ createdAt: Date.now() }));
-
-    // Create a valid unsafe id_token payload
+    // A well-formed id_token whose payload claims a verified email. Its
+    // signature is never checked, so the callback must not sign anyone in from it.
     const payload = btoa(JSON.stringify({
       sub: "123",
       email: "user@fallback.com",
@@ -347,9 +346,10 @@ describe("callback handler", () => {
       }); // fetchUserInfo fails
 
     const res = await onRequestGet(ctx) as Response;
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain("window.location.replace(\"/\")");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/?auth_error=user_info_failed");
+    expect(mockEnv.SESSIONS.put).not.toHaveBeenCalled();
+    expect(res.headers.getSetCookie().some((c) => c.startsWith("adaptiva_sess="))).toBe(false);
   });
   it("rejects a valid code and state when the browser has no state cookie (login CSRF)", async () => {
     const ctx = createMockContext("https://example.com/api/auth/callback?code=foo&state=valid", null);

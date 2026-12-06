@@ -8,7 +8,6 @@ import {
   buildClearStateCookie,
   buildSessionCookie,
   createSession,
-  decodeIdTokenUnsafe,
   exchangeCode,
   fetchUserInfo,
   getOrigin,
@@ -96,19 +95,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return redirectResponse(`/?auth_error=${encodeURIComponent("token_exchange_failed")}`);
     }
 
-    // Prefer userinfo endpoint (authoritative, server-fetched). Fall back to
-    // id_token claims if userinfo fails for some reason.
+    // The userinfo endpoint (server-fetched with the access token) is the only
+    // source of identity. The id_token is never decoded: its signature, audience,
+    // issuer and expiry are not verified here, so its claims are not trusted.
     let user;
     try {
       user = await fetchUserInfo(tokens.access_token);
     } catch (e) {
-      console.warn("fetchUserInfo failed, attempting decodeIdTokenUnsafe:", e);
-      try {
-        user = decodeIdTokenUnsafe(tokens.id_token);
-      } catch (err) {
-        console.error("decodeIdTokenUnsafe failed:", err);
-        return redirectResponse("/?auth_error=user_info_failed");
-      }
+      console.error("fetchUserInfo failed:", e);
+      return redirectResponse("/?auth_error=user_info_failed");
     }
 
     if (!user || !user.email || !user.email_verified) {
